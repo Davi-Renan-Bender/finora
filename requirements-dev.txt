@@ -1,0 +1,2 @@
+ruff==0.17.8
+bandit[toml]==1.9.4
