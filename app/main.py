@@ -9,6 +9,9 @@ from app.core.config import get_settings
 from app.core.database import get_db_cursor
 from app.core.security import verify_csrf_match
 from app.routes.auth import router as auth_router
+from app.routes.categories import router as categories_router
+from app.routes.families import router as families_router
+from app.routes.transactions import router as transactions_router
 
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 CSRF_EXEMPT_PATHS = frozenset({"/api/auth/login", "/api/auth/register"})
@@ -124,6 +127,9 @@ def create_app() -> FastAPI:
         return response
 
     application.include_router(auth_router)
+    application.include_router(families_router)
+    application.include_router(categories_router)
+    application.include_router(transactions_router)
 
     @application.get("/health")
     def healthcheck() -> Response:
