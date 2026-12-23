@@ -1,9 +1,8 @@
 .env
-.venv
-
-# Python bytecode
+venv/
+.venv/
 __pycache__/
-*.py[cod]
-
-# VS Code
-.vscode/
+*.pyc
+.ruff_cache/
+.pytest_cache/
+*.bak
