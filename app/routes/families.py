@@ -141,6 +141,9 @@ def leave_family_route(
     except SoleOwnerCannotLeaveError:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="O único administrador não pode sair enquanto houver outros membros.",
+            detail=(
+                "O único administrador não pode sair enquanto houver "
+                "outros membros."
+            ),
         ) from None
     return MessageResponse(message="Você saiu da família com sucesso.")
