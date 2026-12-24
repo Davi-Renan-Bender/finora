@@ -1,3 +1,5 @@
+import csv
+import io
 from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
@@ -9,6 +11,14 @@ from app.core.database import get_db_cursor
 from app.services.family_service import get_member_role, require_family_member
 
 _TWO_PLACES = Decimal("0.01")
+_CSV_FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
+_CSV_SOURCE_LABELS = {
+    "manual": "Manual",
+    "salary": "Salário",
+    "fixed_expense": "Despesa fixa",
+    "credit_card_bill": "Fatura de cartão",
+    "goal": "Meta",
+}
 
 
 class TransactionNotFoundError(Exception):
@@ -37,6 +47,18 @@ def parse_month_range(month: str) -> tuple[datetime, datetime]:
     else:
         end = datetime(year, month_num + 1, 1, tzinfo=UTC)
     return start, end
+
+
+def sanitize_csv_cell(value: object) -> str:
+    text = str(value).replace("\r\n", " ").replace("\r", " ").replace("\n", " ")
+    if not text:
+        return ""
+    stripped = text.lstrip(" ")
+    if text[0] in _CSV_FORMULA_PREFIXES or (
+        stripped and stripped[0] in _CSV_FORMULA_PREFIXES
+    ):
+        return f"'{text}"
+    return text
 
 
 def _resolve_category(
@@ -270,6 +292,103 @@ def list_transactions(
     }
 
 
+def export_transactions_csv(
+    *,
+    user_id: UUID,
+    family_id: UUID | None = None,
+    tx_type: str | None = None,
+    category_id: UUID | None = None,
+    month: str | None = None,
+) -> tuple[str, str]:
+    start_dt, end_dt = parse_month_range(month) if month is not None else (None, None)
+    cat_param = str(category_id) if category_id is not None else None
+
+    with get_db_cursor() as cursor:
+        if family_id is not None:
+            require_family_member(cursor, family_id, user_id)
+            cursor.execute(
+                """
+                SELECT occurred_at, type, category, description, amount, source
+                FROM transactions
+                WHERE family_id = %s
+                  AND (%s::text IS NULL OR type = %s)
+                  AND (%s::uuid IS NULL OR category_id = %s)
+                  AND (%s::timestamptz IS NULL OR occurred_at >= %s)
+                  AND (%s::timestamptz IS NULL OR occurred_at < %s)
+                ORDER BY occurred_at DESC, created_at DESC
+                LIMIT 10000
+                """,
+                (
+                    str(family_id),
+                    tx_type,
+                    tx_type,
+                    cat_param,
+                    cat_param,
+                    start_dt,
+                    start_dt,
+                    end_dt,
+                    end_dt,
+                ),
+            )
+        else:
+            cursor.execute(
+                """
+                SELECT occurred_at, type, category, description, amount, source
+                FROM transactions
+                WHERE user_id = %s AND family_id IS NULL
+                  AND (%s::text IS NULL OR type = %s)
+                  AND (%s::uuid IS NULL OR category_id = %s)
+                  AND (%s::timestamptz IS NULL OR occurred_at >= %s)
+                  AND (%s::timestamptz IS NULL OR occurred_at < %s)
+                ORDER BY occurred_at DESC, created_at DESC
+                LIMIT 10000
+                """,
+                (
+                    str(user_id),
+                    tx_type,
+                    tx_type,
+                    cat_param,
+                    cat_param,
+                    start_dt,
+                    start_dt,
+                    end_dt,
+                    end_dt,
+                ),
+            )
+        rows = cursor.fetchall()
+
+    buffer = io.StringIO()
+    buffer.write("\ufeff")
+    writer = csv.writer(buffer, lineterminator="\r\n")
+    writer.writerow(["Data", "Tipo", "Categoria", "Descrição", "Valor", "Origem"])
+
+    for row in rows:
+        occurred_at = row["occurred_at"]
+        date_str = (
+            occurred_at.strftime("%Y-%m-%d %H:%M")
+            if isinstance(occurred_at, datetime)
+            else str(occurred_at)
+        )
+        type_label = "Receita" if row["type"] == "income" else "Despesa"
+        amount_str = f"{Decimal(row['amount']).quantize(_TWO_PLACES):.2f}"
+        source_label = _CSV_SOURCE_LABELS.get(str(row["source"]), str(row["source"]))
+        writer.writerow(
+            [
+                sanitize_csv_cell(date_str),
+                sanitize_csv_cell(type_label),
+                sanitize_csv_cell(row["category"]),
+                sanitize_csv_cell(row["description"]),
+                amount_str,
+                sanitize_csv_cell(source_label),
+            ]
+        )
+
+    scope_slug = "familia" if family_id is not None else "pessoal"
+    period_slug = month if month is not None else "completo"
+    filename = f"finora-extrato-{scope_slug}-{period_slug}.csv"
+    return filename, buffer.getvalue()
+
+
 def get_balance(
     *,
     user_id: UUID,
@@ -462,6 +581,11 @@ def update_transaction(
             for_update=True,
             require_write=True,
         )
+
+        if str(current["source"]) != "manual" and (
+            "type" in provided_fields or "amount" in provided_fields
+        ):
+            raise TransactionLinkedError
 
         new_type = (
             updates["type"]

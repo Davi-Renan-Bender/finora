@@ -1,7 +1,7 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, status
+from fastapi import APIRouter, HTTPException, Query, Response, status
 
 from app.dependencies.auth import CurrentUser
 from app.schemas.auth import MessageResponse
@@ -20,6 +20,7 @@ from app.services.transaction_service import (
     TransactionPermissionError,
     create_transaction,
     delete_transaction,
+    export_transactions_csv,
     get_balance,
     get_transaction,
     list_transactions,
@@ -120,6 +121,41 @@ def get_balance_route(
     return BalanceResponse(**balance)
 
 
+@router.get("/export")
+def export_transactions_route(
+    current_user: CurrentUser,
+    family_id: Annotated[UUID | None, Query()] = None,
+    tx_type: Annotated[
+        Literal["income", "expense"] | None,
+        Query(alias="type"),
+    ] = None,
+    category_id: Annotated[UUID | None, Query()] = None,
+    month: Annotated[str | None, Query(pattern=_MONTH_PATTERN)] = None,
+) -> Response:
+    try:
+        filename, csv_content = export_transactions_csv(
+            user_id=UUID(str(current_user["id"])),
+            family_id=family_id,
+            tx_type=tx_type,
+            category_id=category_id,
+            month=month,
+        )
+    except FamilyAccessDeniedError:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Você não tem acesso a esta família.",
+        ) from None
+
+    return Response(
+        content=csv_content.encode("utf-8"),
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="{filename}"',
+            "X-Content-Type-Options": "nosniff",
+        },
+    )
+
+
 @router.get("/{transaction_id}", response_model=TransactionResponse)
 def get_transaction_route(
     transaction_id: UUID,
@@ -160,6 +196,14 @@ def update_transaction_route(
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Apenas o autor ou administrador da família pode alterar.",
+        ) from None
+    except TransactionLinkedError:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=(
+                "Não é possível alterar valor ou tipo de transação "
+                "gerada automaticamente."
+            ),
         ) from None
     except InvalidCategoryError as exc:
         raise HTTPException(
