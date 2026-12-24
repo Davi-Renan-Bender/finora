@@ -125,6 +125,21 @@ def get_dashboard_summary(
                 (ref_month, fid_str),
             )
             salary_pending_row = cursor.fetchone()
+
+            cursor.execute(
+                """
+                SELECT sp.net_amount, sp.payday_rule, sp.payday_value,
+                       sp.business_days_mode, sp.consider_national_holidays,
+                       sp.is_active, sp.family_id,
+                       (sc.id IS NOT NULL) AS is_confirmed
+                FROM salary_profiles sp
+                LEFT JOIN salary_confirmations sc
+                  ON sc.user_id = sp.user_id AND sc.reference_month = %s
+                WHERE sp.user_id = %s AND sp.family_id = %s
+                """,
+                (ref_month, str(user_id), fid_str),
+            )
+            own_salary = cursor.fetchone()
         else:
             uid_str = str(user_id)
 
@@ -224,20 +239,20 @@ def get_dashboard_summary(
             )
             salary_pending_row = cursor.fetchone()
 
-        cursor.execute(
-            """
-            SELECT sp.net_amount, sp.payday_rule, sp.payday_value,
-                   sp.business_days_mode, sp.consider_national_holidays,
-                   sp.is_active, sp.family_id,
-                   (sc.id IS NOT NULL) AS is_confirmed
-            FROM salary_profiles sp
-            LEFT JOIN salary_confirmations sc
-              ON sc.user_id = sp.user_id AND sc.reference_month = %s
-            WHERE sp.user_id = %s
-            """,
-            (ref_month, str(user_id)),
-        )
-        own_salary = cursor.fetchone()
+            cursor.execute(
+                """
+                SELECT sp.net_amount, sp.payday_rule, sp.payday_value,
+                       sp.business_days_mode, sp.consider_national_holidays,
+                       sp.is_active, sp.family_id,
+                       (sc.id IS NOT NULL) AS is_confirmed
+                FROM salary_profiles sp
+                LEFT JOIN salary_confirmations sc
+                  ON sc.user_id = sp.user_id AND sc.reference_month = %s
+                WHERE sp.user_id = %s AND sp.family_id IS NULL
+                """,
+                (ref_month, str(user_id)),
+            )
+            own_salary = cursor.fetchone()
 
     current_balance = Decimal(tx_stats["current_balance"]).quantize(_TWO_PLACES)
     month_income = Decimal(tx_stats["month_income"]).quantize(_TWO_PLACES)
