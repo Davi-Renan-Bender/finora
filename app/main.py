@@ -10,7 +10,11 @@ from app.core.database import get_db_cursor
 from app.core.security import verify_csrf_match
 from app.routes.auth import router as auth_router
 from app.routes.categories import router as categories_router
+from app.routes.credit_cards import router as credit_cards_router
+from app.routes.dashboard import router as dashboard_router
 from app.routes.families import router as families_router
+from app.routes.fixed_expenses import router as fixed_expenses_router
+from app.routes.salary import router as salary_router
 from app.routes.transactions import router as transactions_router
 
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
@@ -130,6 +134,10 @@ def create_app() -> FastAPI:
     application.include_router(families_router)
     application.include_router(categories_router)
     application.include_router(transactions_router)
+    application.include_router(salary_router)
+    application.include_router(fixed_expenses_router)
+    application.include_router(credit_cards_router)
+    application.include_router(dashboard_router)
 
     @application.get("/health")
     def healthcheck() -> Response:
