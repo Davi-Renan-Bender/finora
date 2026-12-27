@@ -1,4 +1,8 @@
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.core.config import get_settings
 from app.middleware.security import CSRFProtectionMiddleware, SecurityHeadersMiddleware
@@ -14,6 +18,8 @@ from app.routes.goals import router as goals_router
 from app.routes.salary import router as salary_router
 from app.routes.transactions import router as transactions_router
 
+STATIC_DIR = Path(__file__).resolve().parent / "static"
+
 
 def create_app() -> FastAPI:
     settings = get_settings()
@@ -21,7 +27,7 @@ def create_app() -> FastAPI:
 
     application = FastAPI(
         title="Finora API",
-        version="0.5.0",
+        version="0.6.0",
         docs_url=None if is_production else "/docs",
         redoc_url=None if is_production else "/redoc",
         openapi_url=None if is_production else "/openapi.json",
@@ -41,6 +47,53 @@ def create_app() -> FastAPI:
     application.include_router(budgets_router)
     application.include_router(goals_router)
     application.include_router(analytics_router)
+
+    application.mount(
+        "/static",
+        StaticFiles(directory=str(STATIC_DIR), check_dir=False),
+        name="static",
+    )
+
+    @application.get("/", include_in_schema=False)
+    def serve_index() -> FileResponse:
+        return FileResponse(
+            STATIC_DIR / "index.html",
+            media_type="text/html; charset=utf-8",
+            headers={"Cache-Control": "no-cache"},
+        )
+
+    @application.get("/manifest.json", include_in_schema=False)
+    def serve_manifest() -> FileResponse:
+        return FileResponse(
+            STATIC_DIR / "manifest.json",
+            media_type="application/manifest+json",
+            headers={"Cache-Control": "no-cache"},
+        )
+
+    @application.get("/sw.js", include_in_schema=False)
+    def serve_service_worker() -> FileResponse:
+        return FileResponse(
+            STATIC_DIR / "sw.js",
+            media_type="application/javascript; charset=utf-8",
+            headers={
+                "Cache-Control": "no-cache",
+                "Service-Worker-Allowed": "/",
+            },
+        )
+
+    @application.get("/favicon.ico", include_in_schema=False)
+    def serve_favicon() -> FileResponse:
+        return FileResponse(
+            STATIC_DIR / "favicon.ico",
+            media_type="image/x-icon",
+        )
+
+    @application.get("/apple-touch-icon.png", include_in_schema=False)
+    def serve_apple_touch_icon() -> FileResponse:
+        return FileResponse(
+            STATIC_DIR / "apple-touch-icon.png",
+            media_type="image/png",
+        )
 
     @application.get("/health", tags=["system"])
     def health_check() -> dict[str, str]:
