@@ -1,0 +1,372 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#141A24" />
+    <meta
+      name="description"
+      content="Finora — Controle financeiro pessoal e familiar com foco em saldo livre real."
+    />
+    <title>Finora — Controle Financeiro</title>
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="/static/icons/favicon-light.svg"
+      media="(prefers-color-scheme: light)"
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="/static/icons/favicon-dark.svg"
+      media="(prefers-color-scheme: dark)"
+    />
+    <link
+      rel="apple-touch-icon"
+      sizes="180x180"
+      href="/static/icons/apple-touch-icon.png"
+    />
+    <link rel="stylesheet" href="/static/css/styles.css" />
+    <link rel="stylesheet" href="/static/css/brand-theme.css" />
+  </head>
+  <body>
+    <!-- Tela de autenticacao -->
+    <section id="auth-screen" class="auth-screen" aria-label="Acesso ao Finora">
+      <div class="auth-card">
+        <div class="auth-header">
+          <div class="brand-lockup">
+            <span class="brand-mark">
+              <img src="/static/icons/brand-mark.svg" alt="Logo Finora" />
+            </span>
+            <span>Finora</span>
+          </div>
+          <button
+            id="theme-toggle-auth"
+            type="button"
+            class="btn-icon"
+            aria-label="Alternar tema claro e escuro"
+            title="Alternar tema"
+          >
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          </button>
+        </div>
+
+        <p class="auth-subtitle">
+          Seu controle financeiro pessoal (e familiar opcional) com saldo livre
+          real.
+        </p>
+
+        <div class="segmented-tabs" role="tablist" aria-label="Modo de acesso">
+          <button
+            id="tab-login"
+            type="button"
+            role="tab"
+            aria-selected="true"
+            class="segmented-tab is-active"
+          >
+            Entrar
+          </button>
+          <button
+            id="tab-register"
+            type="button"
+            role="tab"
+            aria-selected="false"
+            class="segmented-tab"
+          >
+            Criar conta
+          </button>
+        </div>
+
+        <div id="auth-error" class="form-error is-hidden" role="alert"></div>
+
+        <form id="login-form" class="form-stack" novalidate>
+          <div class="field">
+            <label for="login-email">E-mail</label>
+            <input
+              id="login-email"
+              name="email"
+              type="email"
+              class="input"
+              autocomplete="email"
+              placeholder="voce@exemplo.com"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="login-password">Senha</label>
+            <input
+              id="login-password"
+              name="password"
+              type="password"
+              class="input"
+              autocomplete="current-password"
+              placeholder="Digite sua senha"
+              required
+            />
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">
+            Entrar no Finora
+          </button>
+        </form>
+
+        <form id="register-form" class="form-stack is-hidden" novalidate>
+          <div class="field">
+            <label for="register-name">Nome completo</label>
+            <input
+              id="register-name"
+              name="full_name"
+              type="text"
+              class="input"
+              autocomplete="name"
+              placeholder="Seu nome"
+              minlength="2"
+              maxlength="120"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="register-email">E-mail</label>
+            <input
+              id="register-email"
+              name="email"
+              type="email"
+              class="input"
+              autocomplete="email"
+              placeholder="voce@exemplo.com"
+              required
+            />
+          </div>
+          <div class="field">
+            <label for="register-password">Senha</label>
+            <input
+              id="register-password"
+              name="password"
+              type="password"
+              class="input"
+              autocomplete="new-password"
+              placeholder="Mínimo 10 caracteres"
+              minlength="10"
+              maxlength="128"
+              required
+            />
+            <span class="field-hint">
+              Use ao menos 10 caracteres contendo letra e número.
+            </span>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block">
+            Criar conta gratuita
+          </button>
+        </form>
+
+        <div class="auth-footer-status">
+          <span id="pwa-status-text">PWA pronto</span>
+          <span id="api-status-pill" class="status-pill"
+            >Verificando API...</span
+          >
+        </div>
+      </div>
+    </section>
+
+    <!-- Shell principal autenticado -->
+    <div id="app-shell" class="app-shell is-hidden">
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="brand-lockup">
+            <span class="brand-mark">
+              <img src="/static/icons/brand-mark.svg" alt="Logo Finora" />
+            </span>
+            <span>Finora</span>
+          </div>
+          <label for="scope-select" class="sr-only">Escopo financeiro</label>
+          <select id="scope-select" class="select scope-select">
+            <option value="">Pessoal (Privado)</option>
+          </select>
+        </div>
+
+        <div class="topbar-controls">
+          <label for="month-picker" class="sr-only">Mês de referência</label>
+          <input id="month-picker" type="month" class="input month-input" />
+
+          <button
+            id="privacy-toggle"
+            type="button"
+            class="btn-icon"
+            aria-pressed="false"
+            aria-label="Ocultar ou exibir valores"
+            title="Modo privacidade"
+          >
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z" />
+              <circle cx="12" cy="12" r="3" />
+            </svg>
+          </button>
+
+          <button
+            id="theme-toggle"
+            type="button"
+            class="btn-icon"
+            aria-label="Alternar tema claro e escuro"
+            title="Alternar tema"
+          >
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+            </svg>
+          </button>
+
+          <button
+            id="logout-btn"
+            type="button"
+            class="btn-icon"
+            aria-label="Sair da conta"
+            title="Sair"
+          >
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <nav class="desktop-nav" aria-label="Navegação principal">
+        <button type="button" class="nav-tab is-active" data-view="dashboard">
+          Início
+        </button>
+        <button type="button" class="nav-tab" data-view="transactions">
+          Extrato
+        </button>
+        <button type="button" class="nav-tab" data-view="cards">Cartões</button>
+        <button type="button" class="nav-tab" data-view="fixed">Fixas</button>
+        <button type="button" class="nav-tab" data-view="planning">
+          Planejar
+        </button>
+      </nav>
+
+      <main class="main-content">
+        <section
+          id="view-dashboard"
+          class="view-section"
+          data-view-panel="dashboard"
+        ></section>
+        <section
+          id="view-transactions"
+          class="view-section is-hidden"
+          data-view-panel="transactions"
+        ></section>
+        <section
+          id="view-cards"
+          class="view-section is-hidden"
+          data-view-panel="cards"
+        ></section>
+        <section
+          id="view-fixed"
+          class="view-section is-hidden"
+          data-view-panel="fixed"
+        ></section>
+        <section
+          id="view-planning"
+          class="view-section is-hidden"
+          data-view-panel="planning"
+        ></section>
+      </main>
+
+      <button
+        id="fab-quick-add"
+        type="button"
+        class="fab"
+        aria-label="Novo lançamento rápido"
+        title="Novo lançamento (+)"
+      >
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19" />
+          <line x1="5" y1="12" x2="19" y2="12" />
+        </svg>
+      </button>
+
+      <nav class="bottom-nav" aria-label="Navegação mobile">
+        <button
+          type="button"
+          class="bottom-nav-btn is-active"
+          data-view="dashboard"
+        >
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"
+            />
+          </svg>
+          <span>Início</span>
+        </button>
+        <button type="button" class="bottom-nav-btn" data-view="transactions">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <line x1="8" y1="6" x2="21" y2="6" />
+            <line x1="8" y1="12" x2="21" y2="12" />
+            <line x1="8" y1="18" x2="21" y2="18" />
+            <circle cx="4" cy="6" r="1" />
+            <circle cx="4" cy="12" r="1" />
+            <circle cx="4" cy="18" r="1" />
+          </svg>
+          <span>Extrato</span>
+        </button>
+        <button type="button" class="bottom-nav-btn" data-view="cards">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <rect x="2" y="5" width="20" height="14" rx="2" />
+            <line x1="2" y1="10" x2="22" y2="10" />
+          </svg>
+          <span>Cartões</span>
+        </button>
+        <button type="button" class="bottom-nav-btn" data-view="fixed">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <polyline points="9 11 12 14 22 4" />
+            <path
+              d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"
+            />
+          </svg>
+          <span>Fixas</span>
+        </button>
+        <button type="button" class="bottom-nav-btn" data-view="planning">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="12" cy="12" r="4" />
+          </svg>
+          <span>Planejar</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Modal reutilizavel -->
+    <div
+      id="modal-backdrop"
+      class="modal-backdrop is-hidden"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-title"
+    >
+      <div class="modal-panel">
+        <div class="modal-header">
+          <h2 id="modal-title" class="modal-title"></h2>
+          <button
+            id="modal-close"
+            type="button"
+            class="btn-icon"
+            aria-label="Fechar janela"
+          >
+            <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
+        <div id="modal-body"></div>
+      </div>
+    </div>
+
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+    <script type="module" src="/static/js/app.js"></script>
+  </body>
+</html>
